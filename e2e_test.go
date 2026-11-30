@@ -178,7 +178,7 @@ func TestE2ECLIInterfaceAndCompletion(t *testing.T) {
 		mustSucceed(t, got)
 		mustContain(t, got.output, "Usage:")
 	}
-	for _, command := range []string{"add", "delete", "rm", "clean", "ls", "init", "completion", "version"} {
+	for _, command := range []string{"add", "retry", "delete", "rm", "clean", "ls", "init", "completion", "version"} {
 		got := runE2E(dir, env, "YES\n", command, "--help")
 		mustSucceed(t, got)
 		mustContain(t, got.output, "Usage:")
@@ -217,6 +217,7 @@ func TestE2ECLIInterfaceAndCompletion(t *testing.T) {
 		{[]string{"--backend=screen", "help"}, "--backend needs herdr or tmux"},
 		{[]string{"--backend", "screen", "help"}, "--backend needs herdr or tmux"},
 		{[]string{"init", "extra"}, "unknown command"},
+		{[]string{"retry", "extra"}, "unknown command"},
 		{[]string{"add"}, "accepts between 1 and 2 arg(s)"},
 		{[]string{"add", "one", "two", "three"}, "accepts between 1 and 2 arg(s)"},
 		{[]string{"delete"}, "accepts 1 arg(s), received 0"},

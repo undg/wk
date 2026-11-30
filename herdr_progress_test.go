@@ -84,6 +84,19 @@ func TestE2EHerdrProgressReleasesOnFailure(t *testing.T) {
 	}
 }
 
+func TestE2EHerdrProgressRetryReleasesOnFailure(t *testing.T) {
+	p := newTestProject(t, `setup = ["exit 1"]`, false)
+	enableE2EHerdrProgress(p)
+	got := p.run("", "retry")
+	mustFail(t, got)
+	log := mustReadFile(t, filepath.Join(p.fakeState, "herdr.log"))
+	mustContain(t, log, "pane report-agent")
+	if strings.Count(log, "pane release-agent") != 1 {
+		t.Fatalf("must release progress once after retry failure:\n%s", log)
+	}
+	mustNotContain(t, log, "workspace focus")
+}
+
 func TestE2EHerdrProgressDeleteReleasesBeforeClose(t *testing.T) {
 	p := newE2EProject(t, "")
 	if got := p.run("", "add", "feat/progress"); got.err != nil {

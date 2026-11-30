@@ -57,6 +57,7 @@ func TestE2ECompletionUsesGitWithoutConfigOrSessions(t *testing.T) {
 		{"add", "origin/HEAD"}, // Remote HEAD is symbolic, not a branch to create.
 		{"add", "HEAD"},
 		{"clean", ""},
+		{"retry", ""},
 		{"ls", ""},
 		{"init", ""},
 		{"version", ""},
@@ -107,6 +108,7 @@ func TestE2ECompletionIncludesCommandsFlagsAndShells(t *testing.T) {
 		want string
 	}{
 		{[]string{"ver"}, "version"},
+		{[]string{"ret"}, "retry"},
 		{[]string{"--back"}, "--backend"},
 		{[]string{"completion", "f"}, "fish"},
 		{[]string{"--tmux", "ls", "--por"}, "--porcelain"},

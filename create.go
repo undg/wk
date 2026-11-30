@@ -192,7 +192,7 @@ func resolveCreateBranch(rawBranch, callerDir string, cfg ProjectConfig) (create
 	return createBranch{Name: rawBranch, BaseRef: baseRef}, nil
 }
 
-const setupWarning = "WARNING: setup from .wk.toml failed or was interrupted. This worktree may need repair. See the launching pane for details. Setup will not rerun automatically; use wk add --retry-setup <branch> to retry."
+const setupWarning = "WARNING: setup from .wk.toml failed or was interrupted. This worktree may need repair. See the launching pane for details. Setup will not rerun automatically; use wk retry inside this worktree to retry."
 
 // runWorktreeSetup records an incomplete attempt before starting shell commands,
 // so interruption cannot cause an automatic replay of non-idempotent setup.

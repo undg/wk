@@ -107,6 +107,7 @@ wk add feat/login           # create a worktree and open its session
 wk add origin/review        # check out and track an origin branch
 wk add origin/review rev    # Herdr label: [rev] review [project]
 wk --tmux add feat/login    # override the session backend
+wk retry                    # rerun setup in the current worktree without switching sessions
 wk ls                       # branches, paths, and session status
 wk ls --porcelain           # three-line blocks: branch, absolute path, session
 wk delete feat/login        # remove the worktree, branch, and session
@@ -122,7 +123,9 @@ An optional badge changes only the Herdr label, not branch names or paths. A new
 
 If setup from `.wk.toml` fails, `wk add` keeps the command output and error in the launching pane and still opens the session for repair. Herdr labels get a leading `[WARN]`, before any other badge: `[WARN] [rev] review [project]`. Reopening preserves existing labels and does not duplicate `[WARN]`. New tmux terminals print a general setup warning; existing panes never receive injected commands.
 
-Failed or interrupted setup is recorded and never replayed automatically, even if session creation fails or the session is later closed. Use `wk add --retry-setup <branch>` to explicitly retry it; this restarts the setup list, including previously successful steps. A successful retry removes Herdr's leading `[WARN]`, preserving the rest of the label. Completed setup and legacy worktrees without a checkpoint are not replayed.
+Failed or interrupted setup is recorded and never replayed automatically, even if session creation fails or the session is later closed. Run `wk retry` from the target worktree or any of its subdirectories to explicitly rerun the entire setup list from the owning project's `.wk.toml`. Commands run at that worktree's root, even if setup previously completed or has no checkpoint. It does not create, attach to, or switch sessions. A failed command stops the list and returns a nonzero exit status; success clears Herdr's leading `[WARN]` while preserving the rest of the label. An empty setup list is a no-op and leaves the checkpoint and label unchanged.
+
+`wk add --retry-setup <branch>` also retries failed or interrupted setup before opening that branch's session. Unlike `wk retry`, it does not replay completed setup or legacy setup without a checkpoint.
 
 If session creation fails, rerun the same `wk add` command to retry opening the session.
 

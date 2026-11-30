@@ -68,6 +68,18 @@ func newRootCommand() *cobra.Command {
 		},
 	}
 	add.Flags().BoolVar(&retrySetup, "retry-setup", false, "Retry failed or interrupted .wk.toml setup before opening the session")
+	retry := &cobra.Command{
+		Use:   "retry",
+		Short: "Rerun .wk.toml setup in the current worktree",
+		Long: "Rerun the entire setup list from the owning project's .wk.toml, even if setup previously completed.\n" +
+			"Commands run at the current worktree's root, including when invoked from a subdirectory.\n" +
+			"Stops at the first failure. Does not create, attach to, or switch sessions.",
+		Args:              cobra.NoArgs,
+		ValidArgsFunction: cobra.NoFileCompletions,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runRetry(backendOverride)
+		},
+	}
 	deleteCmd := &cobra.Command{
 		Use:               "delete <worktree-dir|branch|.>",
 		Aliases:           []string{"rm"},
@@ -117,7 +129,7 @@ func newRootCommand() *cobra.Command {
 			return err
 		},
 	}
-	root.AddCommand(add, deleteCmd, clean, list, initCmd, versionCmd, newCompletionCommand())
+	root.AddCommand(add, retry, deleteCmd, clean, list, initCmd, versionCmd, newCompletionCommand())
 	return root
 }
 

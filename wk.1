@@ -60,7 +60,7 @@ caller identity or an unavailable or incomplete focus snapshot also prevents
 automatic switching.  Attaching from outside Herdr and tmux behavior are
 unchanged.
 .PP
-Inside Herdr, add and delete report a temporary working agent named wk in the
+Inside Herdr, add, delete, and retry report a temporary working agent named wk in the
 invoking pane by default, including during setup and teardown.  The busy
 indicator belongs to the invoking workspace, not the destination worktree.
 Panes that already have an agent are left alone.  Progress reporting is
@@ -71,6 +71,24 @@ Set
 in the global configuration to opt out.  The same field in
 .I .wk.toml
 can override the global value with either true or false.
+.TP
+.B retry
+Rerun the entire setup list from the owning project's
+.I .wk.toml
+in the current registered worktree.  Commands run at the worktree root even
+when invoked from a subdirectory.  Detached checkouts and a traditional
+clone's main checkout are supported; a bare repository root is not a checkout.
+Invoking retry explicitly permits rerunning previously completed setup or
+legacy setup without a checkpoint.  It stops at the first failing command and
+returns a nonzero exit status.  An empty setup list is a no-op, leaving the
+checkpoint and label unchanged.
+.PP
+Retry does not create, attach to, or switch sessions.  Success clears Herdr's
+leading
+.B [WARN]
+while preserving the rest of the label.  Failure adds the warning and records
+incomplete setup so later add commands cannot replay it automatically.
+Label updates are best-effort; setup can run without an active session.
 .TP
 .BI delete " worktree-dir"
 Remove a worktree and its session, delete its branch, and prune stale
@@ -175,14 +193,18 @@ replayed automatically, even after session creation fails or a session closes.
 Old pending setup checkpoints also warn without replaying commands.
 .PP
 Use
+.B wk retry
+inside the target worktree to explicitly rerun setup without switching
+sessions, even if it previously completed or has no checkpoint.
+Alternatively,
 .B wk add --retry-setup branch-name
-to explicitly retry failed or interrupted setup.  This restarts the entire
-setup list, including any previously successful steps.  A successful retry
+retries failed or interrupted setup before opening its session, but skips
+completed setup and legacy worktrees without a checkpoint.  Both restart the
+entire setup list, including any previously successful steps.  A successful retry
 removes Herdr's leading
 .B [WARN]
 while preserving the rest of the label.  Warning-only label update failures
-are nonfatal.  Completed setup and legacy worktrees without a checkpoint are
-not replayed.  Checkpoint read/write errors remain fatal.
+are nonfatal.  Checkpoint read/write errors remain fatal.
 .SH FILES
 .TP
 .I .wk.toml

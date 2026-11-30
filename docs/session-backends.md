@@ -33,7 +33,7 @@ Outside Herdr, WK launches the TUI and attaches on add; deletion does not explic
 
 ## Progress indicator
 
-With `herdr_progress = true`, WK uses Herdr's inherited pane, binary, and socket environment to mark the invoking workspace busy during add/delete, including setup/teardown. It does nothing outside Herdr and skips panes that already have an agent.
+With `herdr_progress = true`, WK uses Herdr's inherited pane, binary, and socket environment to mark the invoking workspace busy during add/delete/retry, including setup/teardown. It does nothing outside Herdr and skips panes that already have an agent.
 
 Reporting failures do not fail the command. The temporary agent is released on completion or error, before attaching to or closing a workspace.
 
@@ -45,7 +45,9 @@ Herdr labels get a single leading `[WARN]`, ahead of any supplied badge or exist
 
 New tmux terminals print a general `.wk.toml` setup warning before their configured startup command or login shell. WK never types a warning command into an existing pane.
 
-Reusing a worktree with failed or interrupted setup warns without rerunning commands. Old pending checkpoints are treated the same way. Use `wk add --retry-setup <branch>` to explicitly retry the entire setup list, including any previously successful steps. Completed setup and worktrees without a checkpoint skip setup to avoid repeating potentially non-idempotent commands. Checkpoint read/write errors remain fatal. A later backend failure retries only session creation. WK checks that a reused directory is the expected registered worktree and branch.
+Reusing a worktree with failed or interrupted setup warns without rerunning commands. Old pending checkpoints are treated the same way. Use `wk add --retry-setup <branch>` to explicitly retry the entire setup list, including any previously successful steps, before opening its session. This skips completed setup and worktrees without a checkpoint to avoid repeating potentially non-idempotent commands. Checkpoint read/write errors remain fatal. A later backend failure retries only session creation. WK checks that a reused directory is the expected registered worktree and branch.
+
+`wk retry` instead reruns the entire setup list in the caller's registered worktree, including from subdirectories, detached checkouts, and a traditional clone's main checkout. It uses the owning project's configuration and deliberately ignores previous completion or missing checkpoints. A bare repository root is not a checkout and is rejected. It neither creates nor switches sessions; Herdr warning labels are updated by checkout path on a best-effort basis, so an unavailable backend does not prevent setup. Command failures return a nonzero exit status and leave a failed checkpoint; success records completion and clears the leading warning. An empty setup list leaves checkpoints and labels unchanged.
 
 Deletion runs teardown, removes the worktree, deletes its branch, and prunes Git metadata before closing the backend session. Closing the current session therefore cannot interrupt those Git steps. Git removal errors stop deletion; WK never bypasses them with recursive filesystem removal.
 
