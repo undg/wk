@@ -10,13 +10,14 @@ const (
 	backendTmux  = "tmux"
 )
 
-// session is wk's unit of "one terminal session per worktree". Both fields
+// session is wk's unit of "one terminal session per worktree". Name and Dir
 // identify it, because the backends disagree about which one is the handle:
 // tmux addresses sessions by name, while herdr tracks the worktree a
 // workspace is checked out in and treats the name as a mutable label.
 type session struct {
-	Name string
-	Dir  string
+	Name    string
+	Dir     string
+	Warning string // Herdr label prefix or new tmux terminal output; never typed into a running pane.
 }
 
 // sessionBackend is the terminal half of wk's workflow. wk owns the git side
@@ -36,6 +37,12 @@ type sessionBackend interface {
 func sessionNameFromTemplate(template, branch, project string) string {
 	name := strings.ReplaceAll(template, "{branch}", branch)
 	return strings.ReplaceAll(name, "{project}", project)
+}
+
+// shellQuote keeps terminal startup messages literal, including quotes and
+// shell metacharacters. It is not used to send input to an existing pane.
+func shellQuote(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'"
 }
 
 func validBackendKind(kind string) bool {

@@ -75,7 +75,7 @@ All fields are optional:
 |---|---|
 | `name` | Project name in session labels; defaults to the project-root folder name. |
 | `base_ref` | Starting ref for new branches in bare repositories; overrides `default_base_ref`. |
-| `setup` | Shell steps run after creating a worktree, in order, stopping at the first failure. |
+| `setup` | Shell steps run after creating a worktree, in order, stopping at the first failure. A failure warns but still opens the session for repair. |
 | `teardown` | Shell steps run before removing a worktree, while its files still exist. |
 | `herdr_progress` | Override the global busy indicator setting for this project. |
 
@@ -118,9 +118,13 @@ Use `wk <command> --help` (or `wk help <command>`) for command-specific argument
 
 `wk add <name>` reuses a local branch first, then checks for `origin/<name>`. Otherwise it creates a new branch from the caller's current `HEAD` in a traditional clone, or from `base_ref` in a bare repository. Only committed changes are included. For new bare-repository branches, check `git branch -vv` before assuming upstream tracking; it depends on Git configuration. Explicit origin checkouts set their upstream.
 
-An optional badge changes only the Herdr label, not branch names or paths. A new badge replaces the label; omitting it preserves an existing label. Supply the badge again when recreating a closed workspace. Tmux does not support badges.
+An optional badge changes only the Herdr label, not branch names or paths. A new badge replaces the label; omitting it preserves an existing label apart from the managed setup warning described below. Supply the badge again when recreating a closed workspace. Tmux does not support badges.
 
-If `wk add` fails, rerun the same command. Failed setup is retried; completed setup is not repeated after session creation fails.
+If setup from `.wk.toml` fails, `wk add` keeps the command output and error in the launching pane and still opens the session for repair. Herdr labels get a leading `[WARN]`, before any other badge: `[WARN] [rev] review [project]`. Reopening preserves existing labels and does not duplicate `[WARN]`. New tmux terminals print a general setup warning; existing panes never receive injected commands.
+
+Failed or interrupted setup is recorded and never replayed automatically, even if session creation fails or the session is later closed. Use `wk add --retry-setup <branch>` to explicitly retry it; this restarts the setup list, including previously successful steps. A successful retry removes Herdr's leading `[WARN]`, preserving the rest of the label. Completed setup and legacy worktrees without a checkpoint are not replayed.
+
+If session creation fails, rerun the same `wk add` command to retry opening the session.
 
 `wk delete` (alias `wk rm`) accepts a branch, sanitized directory name, project-relative path such as `.wk/feat-login`, absolute registered path, or `.`. Rendered session-template names are also accepted. Unregistered directories cannot be deleted.
 

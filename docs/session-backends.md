@@ -37,9 +37,15 @@ With `herdr_progress = true`, WK uses Herdr's inherited pane, binary, and socket
 
 Reporting failures do not fail the command. The temporary agent is released on completion or error, before attaching to or closing a workspace.
 
-## Setup retries and deletion order
+## Setup failures and deletion order
 
-New worktrees have a setup checkpoint in Git's per-worktree metadata. Failed setup is retried; a later backend failure retries only session creation. Worktrees without a checkpoint skip setup to avoid repeating potentially non-idempotent commands. WK checks that a reused directory is the expected registered worktree and branch.
+New worktrees have a setup checkpoint in Git's per-worktree metadata. Setup attempts are recorded as incomplete before commands run, so a failure or interruption cannot cause an automatic replay. Command failures keep their output and error in the launching pane but do not prevent session creation or attachment.
+
+Herdr labels get a single leading `[WARN]`, ahead of any supplied badge or existing label prefixes. Without a new badge, the rest of the existing label is preserved. A successful explicit setup retry removes the leading warning, leaving other prefixes intact. Warning-only label update failures are nonfatal. Labels remain display metadata, never worktree identifiers.
+
+New tmux terminals print a general `.wk.toml` setup warning before their configured startup command or login shell. WK never types a warning command into an existing pane.
+
+Reusing a worktree with failed or interrupted setup warns without rerunning commands. Old pending checkpoints are treated the same way. Use `wk add --retry-setup <branch>` to explicitly retry the entire setup list, including any previously successful steps. Completed setup and worktrees without a checkpoint skip setup to avoid repeating potentially non-idempotent commands. Checkpoint read/write errors remain fatal. A later backend failure retries only session creation. WK checks that a reused directory is the expected registered worktree and branch.
 
 Deletion runs teardown, removes the worktree, deletes its branch, and prunes Git metadata before closing the backend session. Closing the current session therefore cannot interrupt those Git steps. Git removal errors stop deletion; WK never bypasses them with recursive filesystem removal.
 

@@ -55,20 +55,37 @@ func (herdrBackend) Create(s session) error {
 	if err != nil {
 		return fmt.Errorf("resolving project root: %w", err)
 	}
-	_, err = runHerdr("worktree", "open", "--cwd", root, "--path", dir, "--label", s.Name, "--no-focus")
+	label := s.Name
+	if s.Warning != "" && !strings.HasPrefix(label, setupWarningPrefix) {
+		label = setupWarningPrefix + label
+	}
+	_, err = runHerdr("worktree", "open", "--cwd", root, "--path", dir, "--label", label, "--no-focus")
 	return err
 }
 
-// Rename changes only the label; path remains the workspace identity.
-func (herdrBackend) Rename(s session) error {
+const setupWarningPrefix = "[WARN] "
+
+// UpdateLabel preserves existing user labels unless a badge was supplied.
+// Setup warnings are display metadata only; worktree identity remains the path.
+func (herdrBackend) UpdateLabel(s session, replaceLabel, clearWarning bool) error {
 	ws, err := herdrWorkspaceFor(s.Dir)
 	if err != nil {
 		return err
 	}
-	if ws.Label == s.Name {
+	label := s.Name
+	if !replaceLabel {
+		label = ws.Label
+		if clearWarning {
+			label = strings.TrimPrefix(label, setupWarningPrefix)
+		}
+	}
+	if s.Warning != "" && !strings.HasPrefix(label, setupWarningPrefix) {
+		label = setupWarningPrefix + label
+	}
+	if ws.Label == label {
 		return nil
 	}
-	_, err = runHerdr("workspace", "rename", ws.WorkspaceID, s.Name)
+	_, err = runHerdr("workspace", "rename", ws.WorkspaceID, label)
 	return err
 }
 

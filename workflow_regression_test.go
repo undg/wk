@@ -14,9 +14,9 @@ func captureWorkflowOutput(t *testing.T, run func() error) (string, error) {
 		t.Fatal(err)
 	}
 	defer output.Close()
-	stdout := os.Stdout
-	os.Stdout = output
-	defer func() { os.Stdout = stdout }()
+	stdout, stderr := os.Stdout, os.Stderr
+	os.Stdout, os.Stderr = output, output
+	defer func() { os.Stdout, os.Stderr = stdout, stderr }()
 
 	runErr := run()
 	if _, err := output.Seek(0, io.SeekStart); err != nil {

@@ -49,12 +49,14 @@ func newRootCommand() *cobra.Command {
 		panic(err)
 	}
 
+	retrySetup := false
 	add := &cobra.Command{
 		Use:   "add <branch-name|origin/branch-name> [badge]",
 		Short: "Create a worktree and open its session",
 		Long: "Reuse a local branch, check out an origin branch, or create a new branch.\n" +
 			"New branches start at the caller's HEAD (bare repositories: base_ref).\n" +
-			"An optional badge changes only the Herdr workspace label.",
+			"An optional badge changes only the Herdr workspace label.\n" +
+			"Failed setup warns but still opens the session. Use --retry-setup to retry it explicitly.",
 		Args:              cobra.RangeArgs(1, 2),
 		ValidArgsFunction: completeBranches,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -62,9 +64,10 @@ func newRootCommand() *cobra.Command {
 			if len(args) == 2 {
 				badge = args[1]
 			}
-			return runCreate(args[0], badge, backendOverride)
+			return runCreateWithSetupRetry(args[0], badge, backendOverride, retrySetup)
 		},
 	}
+	add.Flags().BoolVar(&retrySetup, "retry-setup", false, "Retry failed or interrupted .wk.toml setup before opening the session")
 	deleteCmd := &cobra.Command{
 		Use:               "delete <worktree-dir|branch|.>",
 		Aliases:           []string{"rm"},

@@ -147,19 +147,19 @@ func TestDeleteHonorsGitRemovalRefusal(t *testing.T) {
 	mustContain(t, mustReadFile(t, filepath.Join(p.fakeState, "tmux-sessions")), "locked [project]")
 }
 
-func TestNormalCloneSetupFailureRetriesWithoutRepeatingCompletedSetup(t *testing.T) {
+func TestNormalCloneSetupFailureRetriesExplicitlyWithoutRepeatingCompletedSetup(t *testing.T) {
 	p := newTestProject(t, `setup = ["test -f ../../allow-setup && printf setup >> setup.marker"]
 `, false)
 	enterTestProject(t, p, p.root)
-	if err := runCreate("retry", "", backendTmux); err == nil {
-		t.Fatal("setup failure unexpectedly succeeded")
+	if err := runCreate("retry", "", backendTmux); err != nil {
+		t.Fatal(err)
 	}
 	dir := filepath.Join(p.root, ".wk", "retry")
 	mustDir(t, dir)
-	mustEqual(t, readIfExists(t, filepath.Join(p.fakeState, "tmux-sessions")), "")
+	mustEqual(t, readIfExists(t, filepath.Join(p.fakeState, "tmux-sessions")), "retry [project]\n")
 	mustWriteFile(t, filepath.Join(p.root, "allow-setup"), "")
 	for i := 0; i < 2; i++ {
-		if err := runCreate("retry", "", backendTmux); err != nil {
+		if err := runCreateWithSetupRetry("retry", "", backendTmux, true); err != nil {
 			t.Fatal(err)
 		}
 		mustEqual(t, mustReadFile(t, filepath.Join(dir, "setup.marker")), "setup")

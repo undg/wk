@@ -557,7 +557,18 @@ touch "$state"
 printf '%s\n' "$*" >> "$log"
 case "$1" in
   has-session) grep -Fqx "${3#=}" "$state" ;;
-  new-session) printf '%s\n' "$4" >> "$state" ;;
+  show-options)
+    if [ -f "$WK_FAKE_STATE/tmux-options-fail" ]; then exit 1; fi
+    case "$3" in
+      default-command) printf '%s\n' "${WK_FAKE_TMUX_COMMAND-}" ;;
+      default-shell) printf '%s\n' "${WK_FAKE_TMUX_SHELL-/bin/sh}" ;;
+      *) exit 2 ;;
+    esac
+    ;;
+  new-session)
+    printf '%s\n' "$4" >> "$state"
+    if [ "$#" -gt 6 ]; then printf '%s' "$9" > "$WK_FAKE_STATE/tmux-startup"; fi
+    ;;
   kill-session)
     grep -Fvx "$3" "$state" > "$state.next" || :
     mv "$state.next" "$state"

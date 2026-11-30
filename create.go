@@ -8,6 +8,10 @@ import (
 )
 
 func runCreate(rawBranchArg, badge, backendOverride string) error {
+	return runCreateWithSetupRetry(rawBranchArg, badge, backendOverride, false)
+}
+
+func runCreateWithSetupRetry(rawBranchArg, badge, backendOverride string, retrySetup bool) error {
 	// Config loading changes cwd to the project root. Preserve the caller's
 	// checkout so a linked worktree can be the starting point for new work.
 	callerDir, err := os.Getwd()
@@ -92,7 +96,7 @@ func runCreate(rawBranchArg, badge, backendOverride string) error {
 		if err != nil {
 			return fmt.Errorf("git worktree add failed: %w", err)
 		}
-		if err := markSetupPending(worktreeDir); err != nil {
+		if err := markSetupNotStarted(worktreeDir); err != nil {
 			return err
 		}
 	}
@@ -109,14 +113,23 @@ func runCreate(rawBranchArg, badge, backendOverride string) error {
 	}
 
 	sessionExists := backend.Has(sess)
-	if err := runWorktreeSetup(worktreeDir, cfg.Setup, sessionExists); err != nil {
+	setupState, err := runWorktreeSetup(worktreeDir, cfg.Setup, sessionExists, retrySetup)
+	if err != nil {
 		return err
+	}
+	setupIncomplete := setupState == setupFailed || setupState == setupPending
+	if setupIncomplete {
+		sess.Warning = setupWarning
 	}
 
 	if sessionExists {
-		if badge != "" {
-			if err := (herdrBackend{}).Rename(sess); err != nil {
-				return fmt.Errorf("renaming herdr workspace failed: %w", err)
+		clearWarning := retrySetup && setupState == setupComplete
+		if backend.Kind() == backendHerdr && (badge != "" || setupIncomplete || clearWarning) {
+			if err := (herdrBackend{}).UpdateLabel(sess, badge != "", clearWarning); err != nil {
+				if badge != "" {
+					return fmt.Errorf("renaming herdr workspace failed: %w", err)
+				}
+				logWarn("could not update setup warning on herdr workspace: %s", err)
 			}
 		}
 		logInfo("%s session already exists: %s", backend.Kind(), sess.Name)
@@ -127,7 +140,11 @@ func runCreate(rawBranchArg, badge, backendOverride string) error {
 	logStep("starting %s session: %s", backend.Kind(), sess.Name)
 	if err := backend.Create(sess); err != nil {
 		if backend.Kind() == backendHerdr && insideHerdr() {
-			logInfo("tip: the worktree and setup are ready — rerun wk add %s to retry workspace creation", rawBranchArg)
+			if setupIncomplete {
+				logInfo("tip: the worktree exists with incomplete setup — rerun wk add %s to retry workspace creation without replaying setup", rawBranchArg)
+			} else {
+				logInfo("tip: the worktree and setup are ready — rerun wk add %s to retry workspace creation", rawBranchArg)
+			}
 		}
 		return fmt.Errorf("creating %s session failed: %w", backend.Kind(), err)
 	}
@@ -175,29 +192,51 @@ func resolveCreateBranch(rawBranch, callerDir string, cfg ProjectConfig) (create
 	return createBranch{Name: rawBranch, BaseRef: baseRef}, nil
 }
 
-// runWorktreeSetup retries pending setup before a session is created. Existing
-// sessions and empty setup lists leave the checkpoint untouched.
-func runWorktreeSetup(dir string, steps []string, sessionExists bool) error {
-	if len(steps) == 0 || sessionExists {
-		return nil
+const setupWarning = "WARNING: setup from .wk.toml failed or was interrupted. This worktree may need repair. See the launching pane for details. Setup will not rerun automatically; use wk add --retry-setup <branch> to retry."
+
+// runWorktreeSetup records an incomplete attempt before starting shell commands,
+// so interruption cannot cause an automatic replay of non-idempotent setup.
+// Command failures warn but allow repair access; checkpoint IO errors still fail.
+func runWorktreeSetup(dir string, steps []string, sessionExists, retrySetup bool) (setupCheckpoint, error) {
+	if len(steps) == 0 {
+		return setupUnknown, nil
 	}
 	state, err := readSetupState(dir)
 	if err != nil {
-		return err
+		return state, err
 	}
 	switch state {
-	case setupPending:
-		logStep("running setup steps")
-		if err := runShellSteps(dir, steps); err != nil {
-			return err
+	case setupNotStarted:
+		if sessionExists && !retrySetup {
+			return state, nil
 		}
-		return markSetupComplete(dir)
+	case setupPending, setupFailed:
+		if !retrySetup {
+			logWarn("%s", setupWarning)
+			return state, nil
+		}
 	case setupUnknown:
 		// Legacy setup may already have completed. Arbitrary setup is often
 		// not idempotent (for example, ln -s), so skip it rather than guessing.
 		logInfo("existing worktree has no setup checkpoint, not rerunning setup")
+		return state, nil
+	default:
+		return state, nil
 	}
-	return nil
+
+	if err := writeSetupCheckpoint(dir, setupFailed); err != nil {
+		return state, err
+	}
+	logStep("running setup steps")
+	if err := runShellSteps(dir, steps); err != nil {
+		logError("%s", err)
+		logWarn("%s", setupWarning)
+		return setupFailed, nil
+	}
+	if err := markSetupComplete(dir); err != nil {
+		return setupFailed, err
+	}
+	return setupComplete, nil
 }
 
 type setupCheckpoint string
@@ -205,14 +244,17 @@ type setupCheckpoint string
 const (
 	// setupUnknown is for worktrees made before resumable adds. It is unsafe to
 	// assume their setup can be repeated.
-	setupUnknown  setupCheckpoint = ""
-	setupPending  setupCheckpoint = "pending"
-	setupComplete setupCheckpoint = "complete"
+	setupUnknown    setupCheckpoint = ""
+	setupNotStarted setupCheckpoint = "not-started"
+	setupPending    setupCheckpoint = "pending" // Older wk versions may have run commands already.
+	setupFailed     setupCheckpoint = "failed"
+	setupComplete   setupCheckpoint = "complete"
 )
 
 // Setup checkpoints live in Git's per-worktree metadata, rather than adding a
-// wk file to the user's checkout. New worktrees are marked pending before setup
-// starts, so a failed setup retries. Unmarked legacy worktrees are left alone.
+// wk file to the user's checkout. New worktrees are marked not-started; setup
+// attempts are marked failed until completion. Neither failed nor old pending
+// checkpoints replay automatically on reuse. Unmarked legacy worktrees are left alone.
 func readSetupState(dir string) (setupCheckpoint, error) {
 	path, err := setupCheckpointPath(dir)
 	if err != nil {
@@ -228,7 +270,7 @@ func readSetupState(dir string) (setupCheckpoint, error) {
 	return setupCheckpoint(strings.TrimSpace(string(content))), nil
 }
 
-func markSetupPending(dir string) error { return writeSetupCheckpoint(dir, setupPending) }
+func markSetupNotStarted(dir string) error { return writeSetupCheckpoint(dir, setupNotStarted) }
 
 func markSetupComplete(dir string) error { return writeSetupCheckpoint(dir, setupComplete) }
 

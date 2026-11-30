@@ -69,8 +69,11 @@ func TestE2EHerdrProgressReleasesOnFailure(t *testing.T) {
 			mustWriteFile(t, filepath.Join(p.root, ".wk.toml"), step+" = ['exit 1']\n")
 			enableE2EHerdrProgress(p)
 			got := p.run("", operation, "feat/progress")
-			if got.err == nil {
-				t.Fatal("expected shell step failure")
+			if operation == "delete" {
+				mustFail(t, got)
+			} else {
+				mustSucceed(t, got)
+				mustContain(t, got.output, setupWarning)
 			}
 			log := mustReadFile(t, filepath.Join(p.fakeState, "herdr.log"))
 			mustContain(t, log, "pane report-agent")

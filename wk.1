@@ -1,4 +1,4 @@
-.TH WK 1 "2026-11-12" "wk" "User Commands"
+.TH WK 1 "2026-11-30" "wk" "User Commands"
 .SH NAME
 wk \- manage Git worktrees and their development sessions
 .SH SYNOPSIS
@@ -27,7 +27,7 @@ In traditional clones the main checkout's config is authoritative, even when
 linked checkouts contain tracked copies.
 .SH COMMANDS
 .TP
-.BI add " branch-name [badge]"
+.BI add " [--retry-setup] branch-name [badge]"
 Create a worktree for a new branch from the caller's current HEAD in a
 traditional clone, or from the configured base ref in a bare repository.
 The caller's checkout is used even from a linked worktree or subdirectory;
@@ -36,7 +36,7 @@ An existing local branch is reused.  Otherwise, if
 .I origin/branch-name
 exists, check it out and track it instead.
 .TP
-.BI add " origin/branch-name [badge]"
+.BI add " [--retry-setup] origin/branch-name [badge]"
 Create a worktree with a local branch named
 .I branch-name
 that tracks the specified remote branch.
@@ -45,7 +45,8 @@ An optional badge prefixes the Herdr workspace label with
 .BR [badge] ,
 leaving the configured label (including its project suffix) after it.
 Supplying a badge also updates an existing workspace's label.  Omitting it
-leaves an existing label unchanged.  Branch names and worktree paths do not
+preserves an existing label apart from the managed setup warning described
+below.  Branch names and worktree paths do not
 change.  Badges are stored only in Herdr's label; supply the badge again when
 recreating a closed workspace.  Badges require the Herdr backend.
 .PP
@@ -160,6 +161,28 @@ Setup and teardown commands run inside the target worktree.  Relative paths
 to shared files at the project root therefore use
 .I ../../
 in both repository layouts.  Shell commands are not rewritten automatically.
+.PP
+Setup stops at the first failing command.  Output and the error stay in the
+launching pane, but add still opens the session for repair.  Herdr workspace
+labels get a single leading
+.B [WARN]
+before any other badge or label prefix.  New tmux terminals print a general
+warning about setup from
+.IR .wk.toml .
+No warning command is typed into an existing pane.
+Failed or interrupted setup is recorded before commands run and is never
+replayed automatically, even after session creation fails or a session closes.
+Old pending setup checkpoints also warn without replaying commands.
+.PP
+Use
+.B wk add --retry-setup branch-name
+to explicitly retry failed or interrupted setup.  This restarts the entire
+setup list, including any previously successful steps.  A successful retry
+removes Herdr's leading
+.B [WARN]
+while preserving the rest of the label.  Warning-only label update failures
+are nonfatal.  Completed setup and legacy worktrees without a checkpoint are
+not replayed.  Checkpoint read/write errors remain fatal.
 .SH FILES
 .TP
 .I .wk.toml
@@ -199,7 +222,8 @@ configuration are run by
 .SH EXIT STATUS
 .B wk
 exits with status 0 on success and non-zero if a command fails or its arguments
-are invalid.
+are invalid.  A setup command failure is a warning, not a failure of add, if
+the session can still be opened.
 .SH SEE ALSO
 .BR git (1),
 .BR tmux (1),
